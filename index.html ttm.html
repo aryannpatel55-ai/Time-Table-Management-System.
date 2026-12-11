@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Timetable Management System</title>
+<meta name="claude:search" content="A timetable management web app for colleges. Add teachers, rooms, sections and subjects, then auto-generate a clash-free weekly timetable per section. Dark themed, works on phones. Also known as a class scheduler.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#111219;--s:#1A1C26;--s2:#20222E;--bd:#2B2E3C;--tx:#EEEDF4;--mu:#8D90A3;--ac:#8B7CF6;--acs:rgba(139,124,246,.14);--am:#E8A33D;--ams:rgba(232,163,61,.12);--ok:#4FC7A6;--oks:rgba(79,199,166,.12);--dg:#E2686B;--onac:#15121F;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:dark}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--bg:#F5F5FA;--s:#fff;--s2:#ECECF4;--bd:#D8D9E5;--tx:#1B1C26;--mu:#6A6D80;--ac:#6B5BE0;--acs:rgba(107,91,224,.12);--onac:#fff;color-scheme:light}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:Inter,system-ui,sans-serif;padding:20px 16px;max-width:900px;margin-inline:auto}
+h1,h2,h3,button.big{font-family:'Space Grotesk',system-ui,sans-serif}
+h1{font-size:22px;margin:0 0 4px}
+.sub{color:var(--mu);font-size:13px;margin:0 0 18px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--bd);margin-bottom:20px}
+.tabs button{border:0;background:none;color:var(--mu);font:600 14px Inter,sans-serif;padding:9px 14px;border-bottom:2px solid transparent;margin-bottom:-1px;cursor:pointer}
+.tabs button.on{color:var(--tx);border-color:var(--ac)}
+section{margin-bottom:26px}
+h2{font-size:17px;margin:0 0 12px;font-weight:600}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+input,select{border:1px solid var(--bd);border-radius:6px;padding:9px 10px;font:14px Inter,sans-serif;background:var(--s);color:var(--tx);min-width:0;flex:1 1 130px}
+.add{background:var(--ac);color:var(--onac);border:0;border-radius:6px;padding:9px 16px;font:700 13px Inter,sans-serif;cursor:pointer}
+.add:disabled{background:var(--s2);color:var(--mu);cursor:not-allowed}
+.box{border:1px solid var(--bd);border-radius:8px;overflow:auto}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{text-align:left;padding:9px 10px;background:var(--s2);color:var(--mu);font-size:12px;border-bottom:1px solid var(--bd)}
+td{padding:8px 10px;background:var(--s);border-top:1px solid var(--bd)}
+td.empty{color:var(--mu);font-style:italic}
+.del{border:0;background:none;color:var(--dg);cursor:pointer;font-size:16px;padding:2px 6px}
+button.big{background:var(--ac);color:var(--onac);border:0;border-radius:8px;padding:12px 20px;font-size:15px;font-weight:700;cursor:pointer}
+button.big:disabled{background:var(--s2);color:var(--mu);border:1px solid var(--bd);cursor:not-allowed}
+.hint{font-size:12.5px;color:var(--mu);margin-top:6px}
+.log{border-radius:8px;padding:10px 12px;margin-bottom:18px;font-size:13px;border:1px solid}
+.log.ok{background:var(--oks);border-color:var(--ok)}.log.warn{background:var(--ams);border-color:var(--am)}
+.tt{min-width:640px}
+.tt td.t{color:var(--mu);font-weight:600;white-space:nowrap}
+.tt td{vertical-align:top;border-left:1px solid var(--bd);min-width:105px;font-size:12px}
+.tt th{border-left:1px solid var(--bd);text-align:center}
+.cell b{display:block;font-size:12.5px}.cell span{display:block;color:var(--mu);font-size:11px}
+.cell{border-left:3px solid var(--ac);padding-left:6px}
+.actions{display:flex;gap:8px;margin-bottom:14px}
+.ghost{background:var(--s2);color:var(--tx);border:1px solid var(--bd);border-radius:6px;padding:8px 14px;font:600 13px Inter,sans-serif;cursor:pointer}
+.auth{max-width:380px;margin:8vh auto 0;background:var(--s);border:1px solid var(--bd);border-radius:12px;padding:24px}
+.auth h1{text-align:center}.auth .sub{text-align:center}
+.auth input{width:100%;flex:none;display:block;margin-bottom:10px}
+.auth .big{width:100%}
+.msg{font-size:13px;min-height:18px;margin-bottom:8px;color:var(--dg)}.msg.good{color:var(--ok)}
+.switch{text-align:center;font-size:13px;color:var(--mu);margin-top:14px}
+.switch a{color:var(--ac);cursor:pointer;font-weight:600}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+</style>
+</head>
+<body>
+<div id="auth" class="auth">
+  <h1>📅 Timetable System</h1>
+  <p class="sub" id="aSub">Log in to manage your timetable.</p>
+  <input id="aUser" placeholder="Username" autocomplete="username" autocapitalize="none">
+  <input id="aPass" type="password" placeholder="Password" autocomplete="current-password">
+  <input id="aPass2" type="password" placeholder="Confirm password" hidden>
+  <div class="msg" id="aMsg"></div>
+  <button class="big" id="aBtn">Login</button>
+  <div class="switch"><span id="aSw">Don't have an account?</span> <a id="aLink">Sign up</a></div>
+</div>
+<div id="app" hidden>
+<div class="top"><div><h1>📅 Timetable Management System</h1>
+<p class="sub">College PBL project — manage teachers, subjects, rooms, and auto-build a clash-free timetable.</p></div>
+<button class="ghost" id="logout">Logout</button></div>
+<div class="tabs"><button id="tb-setup" class="on">Setup</button><button id="tb-tt">Timetable</button></div>
+
+<div id="setup">
+  <section><h2>👩‍🏫 Teachers</h2>
+    <div class="row"><input id="tName" placeholder="Teacher name"><input id="tSpec" placeholder="Specialization (optional)"><button class="add" id="tAdd" disabled>+ Add</button></div>
+    <div class="box"><table><thead><tr><th>Name</th><th>Specialization</th><th></th></tr></thead><tbody id="tList"></tbody></table></div></section>
+  <section><h2>🚪 Rooms</h2>
+    <div class="row"><input id="rName" placeholder="Room / Lab name"><button class="add" id="rAdd" disabled>+ Add</button></div>
+    <div class="box"><table><thead><tr><th>Room</th><th></th></tr></thead><tbody id="rList"></tbody></table></div></section>
+  <section><h2>🎓 Sections / Classes</h2>
+    <div class="row"><input id="sName" placeholder="e.g. CSE-B"><button class="add" id="sAdd" disabled>+ Add</button></div>
+    <div class="box"><table><thead><tr><th>Section</th><th></th></tr></thead><tbody id="sList"></tbody></table></div></section>
+  <section><h2>📚 Subjects</h2>
+    <div class="row"><input id="cName" placeholder="Subject name"><select id="cTeacher"></select><select id="cSection"></select><input id="cPer" type="number" min="1" max="30" placeholder="Periods/wk"><button class="add" id="cAdd" disabled>+ Add</button></div>
+    <div class="box"><table><thead><tr><th>Subject</th><th>Teacher</th><th>Section</th><th>Per/wk</th><th></th></tr></thead><tbody id="cList"></tbody></table></div></section>
+  <button class="big" id="gen">✨ Generate Timetable</button>
+  <p class="hint" id="genHint" hidden>Add at least one section, one room, and one subject first.</p>
+</div>
+
+<div id="view" hidden></div>
+
+</div>
+<script>
+var DAYS=["Mon","Tue","Wed","Thu","Fri"];
+var SLOTS=["9:00-10:00","10:00-11:00","11:15-12:15","12:15-1:15","2:00-3:00","3:00-4:00"];
+var uid=function(){return Math.random().toString(36).slice(2,9)};
+var $=function(id){return document.getElementById(id)};
+var esc=function(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})};
+
+var teachers=[],rooms=[],sections=[],subjects=[];
+var timetable=null,genLog=null;
+
+function nameOf(list,id){var x=list.find(function(i){return i.id===id});return x?x.name:"—"}
+
+function delBtn(kind,id){return '<button class="del" data-k="'+kind+'" data-id="'+id+'" title="Remove">🗑</button>'}
+function rows(list,cols,kind,span){
+  if(!list.length)return '<tr><td class="empty" colspan="'+span+'">Nothing added yet.</td></tr>';
+  return list.map(function(i){return '<tr>'+cols(i)+'<td style="text-align:right">'+delBtn(kind,i.id)+'</td></tr>'}).join("");
+}
+function renderSetup(){
+  save();
+  $("tList").innerHTML=rows(teachers,function(t){return '<td>'+esc(t.name)+'</td><td style="color:var(--mu)">'+esc(t.spec||"—")+'</td>'},"t",3);
+  $("rList").innerHTML=rows(rooms,function(r){return '<td>'+esc(r.name)+'</td>'},"r",2);
+  $("sList").innerHTML=rows(sections,function(s){return '<td>'+esc(s.name)+'</td>'},"s",2);
+  $("cList").innerHTML=rows(subjects,function(c){return '<td>'+esc(c.name)+'</td><td>'+esc(nameOf(teachers,c.teacherId))+'</td><td>'+esc(nameOf(sections,c.sectionId))+'</td><td>'+c.per+'</td>'},"c",5);
+  var tv=$("cTeacher").value,sv=$("cSection").value;
+  $("cTeacher").innerHTML='<option value="">Teacher…</option>'+teachers.map(function(t){return '<option value="'+t.id+'">'+esc(t.name)+'</option>'}).join("");
+  $("cSection").innerHTML='<option value="">Section…</option>'+sections.map(function(s){return '<option value="'+s.id+'">'+esc(s.name)+'</option>'}).join("");
+  $("cTeacher").value=tv;$("cSection").value=sv;
+  var ok=sections.length&&rooms.length&&subjects.length;
+  $("gen").disabled=!ok;$("genHint").hidden=!!ok;
+  checkSubjectForm();
+}
+function checkSubjectForm(){$("cAdd").disabled=!($("cName").value.trim()&&$("cTeacher").value&&$("cSection").value&&parseInt($("cPer").value,10)>0)}
+
+$("tName").oninput=function(){$("tAdd").disabled=!$("tName").value.trim()};
+$("rName").oninput=function(){$("rAdd").disabled=!$("rName").value.trim()};
+$("sName").oninput=function(){$("sAdd").disabled=!$("sName").value.trim()};
+["cName","cTeacher","cSection","cPer"].forEach(function(id){$(id).oninput=checkSubjectForm;$(id).onchange=checkSubjectForm});
+
+$("tAdd").onclick=function(){teachers.push({id:uid(),name:$("tName").value.trim(),spec:$("tSpec").value.trim()});$("tName").value=$("tSpec").value="";$("tAdd").disabled=true;renderSetup()};
+$("rAdd").onclick=function(){rooms.push({id:uid(),name:$("rName").value.trim()});$("rName").value="";$("rAdd").disabled=true;renderSetup()};
+$("sAdd").onclick=function(){sections.push({id:uid(),name:$("sName").value.trim()});$("sName").value="";$("sAdd").disabled=true;renderSetup()};
+$("cAdd").onclick=function(){
+  subjects.push({id:uid(),name:$("cName").value.trim(),teacherId:$("cTeacher").value,sectionId:$("cSection").value,per:parseInt($("cPer").value,10)});
+  $("cName").value=$("cPer").value="";renderSetup();
+};
+$("setup").addEventListener("click",function(e){
+  var b=e.target.closest(".del");if(!b)return;
+  var k=b.dataset.k,id=b.dataset.id;
+  if(k==="t"){teachers=teachers.filter(function(x){return x.id!==id});subjects=subjects.filter(function(x){return x.teacherId!==id})}
+  if(k==="r")rooms=rooms.filter(function(x){return x.id!==id});
+  if(k==="s"){sections=sections.filter(function(x){return x.id!==id});subjects=subjects.filter(function(x){return x.sectionId!==id})}
+  if(k==="c")subjects=subjects.filter(function(x){return x.id!==id});
+  renderSetup();
+});
+
+function attempt(){
+  var grid={},tBusy={},rBusy={},unplaced=[],jobs=[];
+  sections.forEach(function(s){grid[s.id]={};DAYS.forEach(function(d){grid[s.id][d]={};SLOTS.forEach(function(sl){grid[s.id][d][sl]=null})})});
+  subjects.forEach(function(c){
+    if(!grid[c.sectionId]||!teachers.some(function(t){return t.id===c.teacherId}))return;
+    for(var i=0;i<c.per;i++)jobs.push(c);
+  });
+  for(var i=jobs.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var tmp=jobs[i];jobs[i]=jobs[j];jobs[j]=tmp}
+  jobs.forEach(function(c){
+    var placed=false;
+    var days=DAYS.slice().sort(function(){return Math.random()-.5});
+    var slots=SLOTS.slice().sort(function(){return Math.random()-.5});
+    // spread a subject across days: prefer days it isn't already on
+    days.sort(function(a,b){return cnt(grid[c.sectionId][a],c.name)-cnt(grid[c.sectionId][b],c.name)});
+    for(var di=0;di<days.length&&!placed;di++){
+      var day=days[di];
+      for(var si=0;si<slots.length;si++){
+        var sl=slots[si],key=day+"-"+sl;
+        if(grid[c.sectionId][day][sl])continue;
+        if(tBusy[c.teacherId+key])continue;
+        var room=rooms.find(function(r){return !rBusy[r.id+key]});
+        if(!room)continue;
+        grid[c.sectionId][day][sl]={subject:c.name,teacher:nameOf(teachers,c.teacherId),room:room.name};
+        tBusy[c.teacherId+key]=1;rBusy[room.id+key]=1;placed=true;break;
+      }
+    }
+    if(!placed)unplaced.push(c.name);
+  });
+  return{grid:grid,log:{placed:jobs.length-unplaced.length,total:jobs.length,unplaced:unplaced}};
+}
+function cnt(dayObj,name){return SLOTS.filter(function(s){return dayObj[s]&&dayObj[s].subject===name}).length}
+
+$("gen").onclick=function(){
+  var best=null;
+  for(var i=0;i<40;i++){var r=attempt();if(!best||r.log.placed>best.log.placed)best=r;if(!r.log.unplaced.length)break}
+  timetable=best.grid;genLog=best.log;show("tt");
+};
+
+function renderTT(){
+  var v=$("view");
+  if(!timetable){v.innerHTML='<p style="color:var(--mu);font-style:italic">No timetable generated yet. Go to Setup and tap "Generate Timetable".</p>';return}
+  var warn=genLog.unplaced.length>0;
+  var h='<div class="log '+(warn?'warn':'ok')+'">'+(warn?'⚠️ ':'✅ ')+'Placed '+genLog.placed+' of '+genLog.total+' periods without any teacher or room clash.'+(warn?' Could not fit: '+esc(genLog.unplaced.join(", "))+' — try fewer periods/week or add rooms.':'')+'</div>';
+  h+='<div class="actions"><button class="ghost" id="regen">🔄 Regenerate</button></div>';
+  sections.forEach(function(sec){
+    if(!timetable[sec.id])return;
+    h+='<div style="margin-bottom:30px"><h3 style="font-size:16px;margin:0 0 10px">'+esc(sec.name)+'</h3><div class="box"><table class="tt"><thead><tr><th></th>'+DAYS.map(function(d){return '<th>'+d+'</th>'}).join("")+'</tr></thead><tbody>';
+    SLOTS.forEach(function(sl){
+      h+='<tr><td class="t">'+sl+'</td>'+DAYS.map(function(d){
+        var c=timetable[sec.id][d][sl];
+        return '<td>'+(c?'<div class="cell"><b>'+esc(c.subject)+'</b><span>'+esc(c.teacher)+'</span><span>'+esc(c.room)+'</span></div>':'')+'</td>';
+      }).join("")+'</tr>';
+    });
+    h+='</tbody></table></div></div>';
+  });
+  v.innerHTML=h;
+  $("regen").onclick=function(){$("gen").onclick()};
+}
+
+function show(which){
+  var tt=which==="tt";
+  $("setup").hidden=tt;$("view").hidden=!tt;
+  $("tb-setup").className=tt?"":"on";$("tb-tt").className=tt?"on":"";
+  if(tt)renderTT();
+}
+$("tb-setup").onclick=function(){show("setup")};
+$("tb-tt").onclick=function(){show("tt")};
+
+/* ---- Login / Signup (browser-local) ---- */
+var user=null,signup=false;
+function lsGet(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
+function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}
+function lsDel(k){try{localStorage.removeItem(k)}catch(e){}}
+function hashPw(u,p){
+  var s=u+":"+p;
+  if(window.crypto&&crypto.subtle){
+    return crypto.subtle.digest("SHA-256",new TextEncoder().encode(s)).then(function(b){return Array.from(new Uint8Array(b)).map(function(x){return x.toString(16).padStart(2,"0")}).join("")});
+  }
+  return Promise.resolve(btoa(unescape(encodeURIComponent(s))));
+}
+function save(){if(user)lsSet("tt:data:"+user,{teachers:teachers,rooms:rooms,sections:sections,subjects:subjects})}
+function msg(t,good){$("aMsg").textContent=t;$("aMsg").className="msg"+(good?" good":"")}
+function setMode(s){
+  signup=s;msg("");
+  $("aPass2").hidden=!s;
+  $("aBtn").textContent=s?"Create account":"Login";
+  $("aSw").textContent=s?"Already have an account?":"Don’t have an account?";
+  $("aLink").textContent=s?"Login":"Sign up";
+  $("aSub").textContent=s?"Create a new account.":"Log in to manage your timetable.";
+  $("aPass").autocomplete=s?"new-password":"current-password";
+}
+function enter(name){
+  user=name;
+  var d=lsGet("tt:data:"+name,null);
+  teachers=d?d.teachers:[];rooms=d?d.rooms:[];sections=d?d.sections:[];subjects=d?d.subjects:[];
+  timetable=null;genLog=null;
+  lsSet("tt:session",name);
+  $("auth").hidden=true;$("app").hidden=false;
+  $("aUser").value=$("aPass").value=$("aPass2").value="";msg("");
+  show("setup");renderSetup();
+}
+function submitAuth(){
+  var u=$("aUser").value.trim().toLowerCase(),p=$("aPass").value;
+  if(!u||!p){msg("Please enter both a username and a password.");return}
+  var users=lsGet("tt:users",{});
+  if(signup){
+    if(u.length<3){msg("Username must be at least 3 characters.");return}
+    if(p.length<4){msg("Password must be at least 4 characters.");return}
+    if(p!==$("aPass2").value){msg("The passwords do not match.");return}
+    if(users[u]){msg("That username is already taken.");return}
+    hashPw(u,p).then(function(h){
+      users[u]=h;
+      if(!lsSet("tt:users",users)){msg("Browser storage is blocked, so the account could not be saved.");return}
+      enter(u);
+    });
+  }else{
+    hashPw(u,p).then(function(h){
+      if(users[u]&&users[u]===h)enter(u);else msg("Incorrect username or password.");
+    });
+  }
+}
+$("aBtn").onclick=submitAuth;
+$("aLink").onclick=function(){setMode(!signup)};
+["aUser","aPass","aPass2"].forEach(function(id){$(id).onkeydown=function(e){if(e.key==="Enter")submitAuth()}});
+$("logout").onclick=function(){
+  save();user=null;timetable=null;genLog=null;lsDel("tt:session");
+  teachers=[];rooms=[];sections=[];subjects=[];
+  $("app").hidden=true;$("auth").hidden=false;setMode(false);
+};
+setMode(false);
+var last=lsGet("tt:session",null);
+if(last&&lsGet("tt:users",{})[last])enter(last);
+</script>
+</body>
+</html>
